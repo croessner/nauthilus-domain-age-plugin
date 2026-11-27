@@ -24,6 +24,21 @@ def zone_file(names):
 class CollectorContract(unittest.TestCase):
     """Keep baselines, historic observations and publications independent."""
 
+    def test_approved_download_host_and_origin_boundaries(self):
+        """Accept ICANN's download origin while rejecting lookalikes and URL extras."""
+        for zone in czds.ZONES:
+            for host in ('czds-api.icann.org', 'czds-download-api.icann.org'):
+                self.assertEqual(czds.download_zone(f'https://{host}/czds/downloads/{zone}.zone'), zone)
+        for origin in ('http://czds-download-api.icann.org',
+                       'https://czds-download-api.icann.org.evil.example',
+                       'https://evil.example@czds-download-api.icann.org',
+                       'https://czds-download-api.icann.org:443'):
+            with self.subTest(origin=origin), self.assertRaises(ValueError):
+                czds.download_zone(origin+'/czds/downloads/org.zone')
+        for suffix in ('?token=synthetic', '#fragment', '/extra'):
+            with self.subTest(suffix=suffix), self.assertRaises(ValueError):
+                czds.download_zone('https://czds-download-api.icann.org/czds/downloads/org.zone'+suffix)
+
     def test_selected_download_has_fresh_authentication(self):
         """Select only one zone and authenticate immediately before its transfer."""
         class ExpiringClient:

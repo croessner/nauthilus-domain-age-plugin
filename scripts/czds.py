@@ -23,6 +23,7 @@ import urllib.request
 ZONES = ('biz', 'com', 'info', 'net', 'online', 'org', 'shop', 'site', 'top', 'xyz')
 AUTH = 'https://account-api.icann.org/api/authenticate'
 API = 'https://czds-api.icann.org'
+DOWNLOAD_HOSTS = frozenset(('czds-api.icann.org', 'czds-download-api.icann.org'))
 GIB = 1 << 30
 HISTORY_LIMIT = 12 * GIB
 STAGE_LIMIT = 16 * GIB
@@ -62,7 +63,7 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
 def download_zone(url):
     """Accept only canonical download URLs for the explicit operator scope."""
     parsed = urllib.parse.urlsplit(url)
-    if parsed.scheme != 'https' or parsed.netloc != 'czds-api.icann.org' or parsed.query or parsed.fragment:
+    if parsed.scheme != 'https' or parsed.netloc not in DOWNLOAD_HOSTS or parsed.query or parsed.fragment:
         raise ValueError('CZDS download origin rejected')
     match = re.fullmatch(r'/czds/downloads/([a-z]+)\.zone', parsed.path)
     if not match or match[1] not in ZONES:
