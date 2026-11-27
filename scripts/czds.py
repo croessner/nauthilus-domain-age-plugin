@@ -85,6 +85,36 @@ def emit_event(event, **details):
     print(json.dumps({'event':event,**details}),flush=True)
 
 
+def failure_details(error):
+    """Classify failures using fixed labels; never log exception text or bodies."""
+    if isinstance(error, urllib.error.HTTPError):
+        return {'reason': 'http_error', 'http_status': error.code}
+    if isinstance(error, UnicodeDecodeError):
+        return {'reason': 'non_ascii_zone'}
+    if isinstance(error, gzip.BadGzipFile):
+        return {'reason': 'invalid_gzip'}
+    if isinstance(error, (TimeoutError, urllib.error.URLError)):
+        return {'reason': 'timeout' if isinstance(error, TimeoutError) else 'transport_error'}
+    if isinstance(error, EOFError):
+        return {'reason': 'truncated_stream'}
+    if isinstance(error, OSError):
+        return {'reason': 'os_error', 'errno': error.errno}
+    known = (
+        'Compressed zone exceeds budget', 'Decompressed zone exceeds budget',
+        'Zone notice metadata exceeds budget', 'Unsupported zone directive',
+        'Malformed multiline record', 'Missing initial owner', 'Missing record type',
+        'Out-of-zone owner', 'Invalid apex SOA', 'Conflicting SOA serials',
+        'Invalid delegation', 'Incomplete zone', 'Incomplete HTTP body',
+        'CZDS state or host free-space budget exhausted',
+        'Zone count/time plausibility gate failed', 'CZDS redirect rejected',
+        'ICANN HTTP status rejected',
+        'Publication window exceeds record budget; retaining last good generation',
+    )
+    if type(error) is ValueError and str(error) in known:
+        return {'reason': re.sub('[^a-z0-9]+', '_', str(error).lower()).strip('_')}
+    return {'reason': 'unknown'}
+
+
 class LimitedReader:
     """Count compressed HTTP bytes without buffering the zone in memory."""
 
@@ -517,9 +547,9 @@ def main():
                     store.ingest(zone,response,int(time.time()),minimum=minima[zone])
                 store.publish(args.output,int(time.time()))
                 emit_event('czds_import_completed',zone=zone)
-            except Exception:
+            except Exception as error:
                 ensure_deadline()
-                emit_event('czds_import_failed',zone=zone,detail='last committed evidence retained; next attempt no earlier than 24 hours')
+                emit_event('czds_import_failed',zone=zone,**failure_details(error),detail='last committed evidence retained; next attempt no earlier than 24 hours')
                 raise ValueError('CZDS import failed') from None
         finally:
             store.close()

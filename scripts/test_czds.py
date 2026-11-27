@@ -24,6 +24,22 @@ def zone_file(names):
 class CollectorContract(unittest.TestCase):
     """Keep baselines, historic observations and publications independent."""
 
+    def test_failure_diagnostics_never_include_remote_data(self):
+        """Expose fixed causes without copying exception bodies or URLs."""
+        cases = [
+            (ValueError('Invalid apex SOA'), {'reason': 'invalid_apex_soa'}),
+            (ValueError('secret synthetic token'), {'reason': 'unknown'}),
+            (czds.urllib.error.HTTPError('https://secret.example', 403, 'secret', {}, None),
+             {'reason': 'http_error', 'http_status': 403}),
+            (UnicodeDecodeError('ascii', b'\xffsecret', 0, 1, 'secret'), {'reason': 'non_ascii_zone'}),
+            (gzip.BadGzipFile('secret'), {'reason': 'invalid_gzip'}),
+            (TimeoutError('secret'), {'reason': 'timeout'}),
+            (OSError(28, 'secret'), {'reason': 'os_error', 'errno': 28}),
+        ]
+        for error, expected in cases:
+            with self.subTest(expected=expected):
+                self.assertEqual(czds.failure_details(error), expected)
+
     def test_approved_download_host_and_origin_boundaries(self):
         """Accept ICANN's download origin while rejecting lookalikes and URL extras."""
         for zone in czds.ZONES:
