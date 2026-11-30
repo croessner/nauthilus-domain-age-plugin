@@ -1,5 +1,6 @@
 """Exercise acquisition semantics without contacting ICANN."""
 import gzip
+import hashlib
 import io
 import os
 from pathlib import Path
@@ -209,6 +210,19 @@ class CollectorContract(unittest.TestCase):
         for content in [valid.replace(b'ns.example.',b'@@@'),valid.replace(b'ns.com. hostmaster.com.',b'@@@ !!!'),valid.replace(b'ns.example.',b'ns.example..')]:
             with self.assertRaises(ValueError):
                 list(czds.records(io.BytesIO(gzip.compress(content)),'com',lambda:None))
+
+    def test_soa_mailbox_local_part_may_contain_underscores(self):
+        """Accept registry SOA mailboxes such as the live .top RNAME td_dns_gtld.knet.cn."""
+        content = (b'top. 1536 IN SOA a.zdnscloud.com. td_dns_gtld.knet.cn. 1397889803 600 200 2491200 3600\n'
+                   b'top. IN NS a.zdnscloud.com.\nexample.top. IN NS ns.example.\n')
+        metadata = {}
+        delegations = list(czds.records(io.BytesIO(gzip.compress(content)),'top',lambda:None,metadata))
+        self.assertEqual(delegations,[hashlib.sha256(b'example.top').digest()])
+        self.assertEqual(metadata['soa_serial'],1397889803)
+        for mname, rname in [(b'a_b.zdnscloud.com.',b'hostmaster.knet.cn.'),(b'a.zdnscloud.com.',b'td.dns_gtld.cn.'),(b'a.zdnscloud.com.',b'td!dns.knet.cn.')]:
+            invalid = content.replace(b'a.zdnscloud.com. td_dns_gtld.knet.cn.',mname+b' '+rname)
+            with self.assertRaises(ValueError):
+                list(czds.records(io.BytesIO(gzip.compress(invalid)),'top',lambda:None))
 
     def test_acquisition_notices_remain_private(self):
         """Commit notices and provenance with history, never into the public index."""

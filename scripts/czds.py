@@ -32,6 +32,7 @@ MAX_RECORDS = 10_000_000
 WINDOW = 90 * 86400
 HEADER = struct.Struct('>8sQQQ16s32s48s')
 LABEL = re.compile(r'[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\Z', re.ASCII)
+MAILBOX_LOCAL = re.compile(r'[a-z0-9_](?:[a-z0-9_-]{0,61}[a-z0-9_])?\Z', re.ASCII)
 RUN_DEADLINE = None
 DEADLINE_EXPIRED = False
 
@@ -50,6 +51,13 @@ def valid_dns_name(value):
     """Validate evidence-bearing DNS names without accepting control characters."""
     name = (value[:-1] if value.endswith('.') else value).lower()
     return bool(name) and len(name)<=253 and all(LABEL.fullmatch(label) for label in name.split('.'))
+
+
+def valid_soa_mailbox(value):
+    """Validate an SOA RNAME whose first label is a mailbox local part that may contain underscores."""
+    name = (value[:-1] if value.endswith('.') else value).lower()
+    local, _, domain = name.partition('.')
+    return len(name)<=253 and bool(MAILBOX_LOCAL.fullmatch(local)) and (not domain or valid_dns_name(domain))
 
 
 class NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -194,7 +202,7 @@ def records(raw, zone, check_budget, metadata=None):
             if not owner.endswith('.'+zone+'.') and owner != zone+'.':
                 raise ValueError('Out-of-zone owner')
             if kind == 'SOA':
-                if owner != zone+'.' or len(arguments) != 7 or not all(valid_dns_name(value) for value in arguments[:2]) or not all(value.isdigit() for value in arguments[2:]):
+                if owner != zone+'.' or len(arguments) != 7 or not valid_dns_name(arguments[0]) or not valid_soa_mailbox(arguments[1]) or not all(value.isdigit() for value in arguments[2:]):
                     raise ValueError('Invalid apex SOA')
                 serial = int(arguments[2])
                 if soa is not None and soa != serial:
