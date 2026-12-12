@@ -35,6 +35,8 @@ fi
 
 # External plugins attest the unmodified release host before adding private sources.
 native_flags=$(go run -mod=vendor ./scripts/native_artifact_fingerprint -tags="${GO_TAGS}")
+# Match the official host optimization profile for Go plugin ABI compatibility.
+pgo_flag=$(sh ./scripts/native-pgo-flag.sh)
 
 # Replace any historical in-core copy of the plugin with this repository.
 plugin_path="contrib/plugins/domain-age"
@@ -63,7 +65,7 @@ core_commit="$(git -C /core rev-parse "${CORE_REF}^{commit}")"
 GOOS=linux \
 GOARCH=amd64 \
 CGO_ENABLED=1 \
-go build \
+go build "$pgo_flag" \
 	-mod=vendor \
 	-tags="${GO_TAGS}" \
 	-buildmode=plugin \
@@ -73,7 +75,7 @@ go build \
 	"./${plugin_path}"
 
 # Verify both the declared host identity and the actual Go shared-package ABI.
-go build -mod=vendor -tags="${GO_TAGS}" -trimpath \
+go build "$pgo_flag" -mod=vendor -tags="${GO_TAGS}" -trimpath \
 	-ldflags="${native_flags}" -o /tmp/native-bundle-check ./server/pluginloader/testdata/nativebundle
 /tmp/native-bundle-check "/out/${ARTIFACT}"
 
@@ -88,3 +90,5 @@ printf 'bundle_commit=%s\nbundle_build_time=%s\ncore_commit=%s\ncore_ref=%s\ngo_
 	"${GO_TAGS}" \
 	"-mod=vendor -tags=${GO_TAGS} -buildmode=plugin -trimpath" \
 	> "/out/${ARTIFACT}.provenance"
+
+printf "pgo_profile_sha256=%s\n" "$(sha256sum server/default.pgo | cut -d' ' -f1)" >> "/out/${ARTIFACT}.provenance"
