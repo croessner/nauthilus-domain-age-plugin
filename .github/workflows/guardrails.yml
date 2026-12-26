@@ -16,15 +16,15 @@ jobs:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
         with:
           repository: croessner/nauthilus
-          ref: 774ca996838aafd379b2557719914ff5d724a5aa
+          ref: 0b93121e58673c0e4827046907272baae80f8260
           path: core
       - uses: actions/setup-go@4b73464bb391d4059bd26b0524d20df3927bd417
         with:
-          go-version: 1.27.3
+          go-version: 1.27.5
           cache: true
           cache-dependency-path: core/go.sum
       - name: Install pinned linter
-        run: go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.14.0
+        run: go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.16.0
       - name: Validate exact-core plugin
         working-directory: plugin
         run: make guardrails CORE_REPO="$GITHUB_WORKSPACE/core"
