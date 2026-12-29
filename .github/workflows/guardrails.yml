@@ -16,7 +16,7 @@ jobs:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
         with:
           repository: croessner/nauthilus
-          ref: 0b93121e58673c0e4827046907272baae80f8260
+          ref: 4ad28a3ba54fbd880d951988183a9ec4622bf85a
           path: core
       - uses: actions/setup-go@4b73464bb391d4059bd26b0524d20df3927bd417
         with:
