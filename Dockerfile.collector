@@ -1,5 +1,5 @@
 # The official runtime digest fixes the Python, SQLite and TLS implementations.
-FROM python:3.14-alpine3.24@sha256:eb2c62658b8d51bff0acc408504b76521d02030de56a8a3c1e830083e89b89d2
+FROM python:3.14.11-alpine3.24@sha256:648478d95d4e8bc6962522ad90027fbef3ffce2cfe17f964138dfab8f2c5b6c7
 LABEL org.opencontainers.image.source="https://github.com/croessner/nauthilus-domain-age-plugin"
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 WORKDIR /app
