@@ -283,7 +283,7 @@ class CollectorContract(unittest.TestCase):
     @unittest.skipUnless(Path('/proc/self/fd').is_dir(),'Linux SQLite temporary-directory initialization')
     def test_external_sort_files_stay_inside_state(self):
         """The real driver must select state storage before caching its temp directory."""
-        program='''import os,tempfile
+        program='''import os,re,tempfile
 os.environ.pop("SQLITE_TMPDIR",None)
 from pathlib import Path
 from czds import Store
@@ -302,7 +302,9 @@ with tempfile.TemporaryDirectory() as name:
   for descriptor in Path("/proc/self/fd").iterdir():
    try:
     target=os.readlink(descriptor)
-    if "etilqs_" in target:seen.add(target)
+    # SQLite can use a named temporary file or an anonymous Linux inode.
+    if "etilqs_" in target or re.fullmatch(r"#[0-9]+ [(]deleted[)]",Path(target).name):
+     seen.add(target)
    except FileNotFoundError:pass
   return 0
  stage.set_progress_handler(progress,1000)
